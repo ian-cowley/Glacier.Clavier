@@ -2,6 +2,10 @@
 
 All notable changes to `Glacier.Clavier` are documented here.
 
+## v1.2.2
+
+- Aligned `Glacier.Gpu` dependency to `1.3.0`.
+
 ## v1.2.1
 
 - Added 4-way FMA unrolled `SimdKernels.Dot` kernels for decision/verification/score forward passes.
