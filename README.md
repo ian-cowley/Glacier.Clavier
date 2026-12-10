@@ -4,11 +4,12 @@
 
 [![NuGet CI](https://github.com/ian-cowley/Glacier.Clavier/actions/workflows/publish-nuget.yml/badge.svg)](https://github.com/ian-cowley/Glacier.Clavier/actions/workflows/publish-nuget.yml)
 [![NuGet Version](https://img.shields.io/nuget/v/Glacier.Clavier.svg)](https://www.nuget.org/packages/Glacier.Clavier/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0891b2.svg)](LICENSE)
+![.NET 10+](https://img.shields.io/badge/.NET-10%2B-512bd4.svg)
 ![NativeAOT](https://img.shields.io/badge/NativeAOT-Compatible-brightgreen.svg)
+[![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
 
-`Glacier.Clavier` is a C# System-1 decision and policy engine for .NET 10. It gives applications fast non-autoregressive classification (`Choice`), binary hypothesis verification (`Noul`), and bounded scalar scoring (`Score`)—along with online supervised updates, split conformal escalation gating, and binary checkpoint persistence.
+`Glacier.Clavier` is a C# System-1 decision and policy engine for .NET 10+. It gives applications fast non-autoregressive classification (`Choice`), binary hypothesis verification (`Noul`), and bounded scalar scoring (`Score`)—along with online supervised updates, split conformal escalation gating, and binary checkpoint persistence.
 
 ---
 
