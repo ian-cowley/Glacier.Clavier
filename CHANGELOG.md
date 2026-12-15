@@ -2,6 +2,10 @@
 
 All notable changes to `Glacier.Clavier` are documented here.
 
+## v1.2.3
+
+- Aligned `Glacier.Gpu` dependency to `2.0.0`.
+
 ## v1.2.2
 
 - Aligned `Glacier.Gpu` dependency to `1.3.0`.
