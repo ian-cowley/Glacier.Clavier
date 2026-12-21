@@ -2,6 +2,12 @@
 
 All notable changes to `Glacier.Clavier` are documented here.
 
+## v1.3.0 (2026-12-21)
+
+- Added ARM64 NEON (`AdvSimd`/`AdvSimd.Arm64`) SIMD hot paths in `SimdKernels` (`Dot`, `SumOfSquares`, `Multiply`) using 4-way unrolled `FusedMultiplyAdd` and `AddPairwiseScalar` reduction, with Apple M6 parity tests (`Arm64NeonParityTests.cs`).
+- Aligned `Glacier.Gpu` (`2.0.0` -> `2.1.0`) package dependency.
+- Apple M6 NEON benchmarks (`.NET 10.0.16`, `macOS 27.3.0`, `dim=4096 x 1024`): `simd_dot_4096` at `0.8831 ms` median (`9.499 GFLOPS`, `38.00 GB/s`) and `simd_sum_of_squares_4096` at `0.8692 ms` (`9.650 GFLOPS`, `19.30 GB/s`).
+
 ## v1.2.3
 
 - Aligned `Glacier.Gpu` dependency to `2.0.0`.
