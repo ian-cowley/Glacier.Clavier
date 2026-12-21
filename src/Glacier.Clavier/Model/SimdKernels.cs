@@ -4,10 +4,11 @@ using System;
 using System.Numerics.Tensors;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 
 /// <summary>
-/// Hardware SIMD acceleration kernels using System.Numerics.Tensors and AVX-512 FMA intrinsics.
+/// Hardware SIMD acceleration kernels using System.Numerics.Tensors, AVX-512/AVX2 FMA, and ARM64 NEON (AdvSimd) intrinsics.
 /// </summary>
 public static class SimdKernels
 {
@@ -100,6 +101,51 @@ public static class SimdKernels
             return total;
         }
 
+        if (x.Length == y.Length && AdvSimd.IsSupported && x.Length >= Vector128<float>.Count)
+        {
+            const int vCount = 4;
+            const int step4 = vCount * 4;
+            int i = 0;
+
+            ref float xRef = ref Unsafe.AsRef(in x[0]);
+            ref float yRef = ref Unsafe.AsRef(in y[0]);
+            Vector128<float> sum0 = Vector128<float>.Zero;
+
+            if (x.Length >= step4)
+            {
+                Vector128<float> sum1 = Vector128<float>.Zero;
+                Vector128<float> sum2 = Vector128<float>.Zero;
+                Vector128<float> sum3 = Vector128<float>.Zero;
+                int limit4 = x.Length - step4;
+                while (i <= limit4)
+                {
+                    sum0 = AdvSimd.FusedMultiplyAdd(sum0, Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i)), Vector128.LoadUnsafe(ref Unsafe.Add(ref yRef, i)));
+                    sum1 = AdvSimd.FusedMultiplyAdd(sum1, Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount)), Vector128.LoadUnsafe(ref Unsafe.Add(ref yRef, i + vCount)));
+                    sum2 = AdvSimd.FusedMultiplyAdd(sum2, Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 2)), Vector128.LoadUnsafe(ref Unsafe.Add(ref yRef, i + vCount * 2)));
+                    sum3 = AdvSimd.FusedMultiplyAdd(sum3, Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 3)), Vector128.LoadUnsafe(ref Unsafe.Add(ref yRef, i + vCount * 3)));
+                    i += step4;
+                }
+                sum0 = AdvSimd.Add(AdvSimd.Add(sum0, sum1), AdvSimd.Add(sum2, sum3));
+            }
+
+            int limit1 = x.Length - vCount;
+            while (i <= limit1)
+            {
+                sum0 = AdvSimd.FusedMultiplyAdd(sum0, Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i)), Vector128.LoadUnsafe(ref Unsafe.Add(ref yRef, i)));
+                i += vCount;
+            }
+
+            float total = AdvSimd.Arm64.IsSupported
+                ? AdvSimd.Arm64.AddPairwiseScalar(AdvSimd.Add(sum0.GetLower(), sum0.GetUpper())).ToScalar()
+                : Vector128.Sum(sum0);
+            while (i < x.Length)
+            {
+                total += x[i] * y[i];
+                i++;
+            }
+            return total;
+        }
+
         return TensorPrimitives.Dot(x, y);
     }
 
@@ -131,12 +177,90 @@ public static class SimdKernels
             return total;
         }
 
+        if (AdvSimd.IsSupported && x.Length >= Vector128<float>.Count)
+        {
+            const int vCount = 4;
+            const int step4 = vCount * 4;
+            int i = 0;
+
+            ref float xRef = ref Unsafe.AsRef(in x[0]);
+            Vector128<float> sum0 = Vector128<float>.Zero;
+
+            if (x.Length >= step4)
+            {
+                Vector128<float> sum1 = Vector128<float>.Zero;
+                Vector128<float> sum2 = Vector128<float>.Zero;
+                Vector128<float> sum3 = Vector128<float>.Zero;
+                int limit4 = x.Length - step4;
+                while (i <= limit4)
+                {
+                    var v0 = Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i));
+                    var v1 = Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount));
+                    var v2 = Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 2));
+                    var v3 = Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 3));
+                    sum0 = AdvSimd.FusedMultiplyAdd(sum0, v0, v0);
+                    sum1 = AdvSimd.FusedMultiplyAdd(sum1, v1, v1);
+                    sum2 = AdvSimd.FusedMultiplyAdd(sum2, v2, v2);
+                    sum3 = AdvSimd.FusedMultiplyAdd(sum3, v3, v3);
+                    i += step4;
+                }
+                sum0 = AdvSimd.Add(AdvSimd.Add(sum0, sum1), AdvSimd.Add(sum2, sum3));
+            }
+
+            int limit1 = x.Length - vCount;
+            while (i <= limit1)
+            {
+                var vx = Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i));
+                sum0 = AdvSimd.FusedMultiplyAdd(sum0, vx, vx);
+                i += vCount;
+            }
+
+            float total = AdvSimd.Arm64.IsSupported
+                ? AdvSimd.Arm64.AddPairwiseScalar(AdvSimd.Add(sum0.GetLower(), sum0.GetUpper())).ToScalar()
+                : Vector128.Sum(sum0);
+            while (i < x.Length)
+            {
+                total += x[i] * x[i];
+                i++;
+            }
+            return total;
+        }
+
         return TensorPrimitives.SumOfSquares(x);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Multiply(Span<float> x, float scalar)
     {
+        if (AdvSimd.IsSupported && x.Length >= Vector128<float>.Count)
+        {
+            const int vCount = 4;
+            int i = 0;
+            Vector128<float> vScalar = Vector128.Create(scalar);
+            ref float xRef = ref Unsafe.AsRef(in x[0]);
+            int limit4 = x.Length - vCount * 4;
+            while (i <= limit4)
+            {
+                AdvSimd.Multiply(Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i)), vScalar).StoreUnsafe(ref xRef, (nuint)i);
+                AdvSimd.Multiply(Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount)), vScalar).StoreUnsafe(ref xRef, (nuint)(i + vCount));
+                AdvSimd.Multiply(Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 2)), vScalar).StoreUnsafe(ref xRef, (nuint)(i + vCount * 2));
+                AdvSimd.Multiply(Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i + vCount * 3)), vScalar).StoreUnsafe(ref xRef, (nuint)(i + vCount * 3));
+                i += vCount * 4;
+            }
+            int limit1 = x.Length - vCount;
+            while (i <= limit1)
+            {
+                AdvSimd.Multiply(Vector128.LoadUnsafe(ref Unsafe.Add(ref xRef, i)), vScalar).StoreUnsafe(ref xRef, (nuint)i);
+                i += vCount;
+            }
+            while (i < x.Length)
+            {
+                x[i] *= scalar;
+                i++;
+            }
+            return;
+        }
+
         TensorPrimitives.Multiply(x, scalar, x);
     }
 }
