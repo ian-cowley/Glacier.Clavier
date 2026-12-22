@@ -10,9 +10,9 @@
 [![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
 [![Glacier Ecosystem](https://img.shields.io/badge/Glacier-Ecosystem-06b6d4.svg)](https://github.com/ian-cowley/Glacier.Ecosystem)
 
-`Glacier.Clavier` is a fast System-1 decision and policy engine for `.NET 10+`. When an application or agent needs instant discrete action selection (`Choice`), binary hypothesis checks (`Noul`), or bounded scalar scoring (`Score`) without waiting on an autoregressive LLM, `ClavierSession` answers in a single non-autoregressive pass—and escalates uncertain cases automatically using split conformal prediction.
+`Glacier.Clavier` (`v1.3.0`) is a fast System-1 decision and policy engine for `.NET 10+`. When an application or agent needs instant discrete action selection (`Choice`), binary hypothesis checks (`Noul`), or bounded scalar scoring (`Score`) without waiting on an autoregressive LLM, `ClavierSession` answers in a single non-autoregressive pass and escalates uncertain cases automatically using split conformal prediction.
 
-All three heads return 8-byte blittable structs (`ClavierDecision`, `ClavierNoul`, `ClavierScore`) to eliminate managed heap allocations on hot paths. `SimdKernels` dispatches 4-way unrolled FMA dot products via `System.Numerics.Tensors`, a single reader-writer lock handles concurrent batched reads (`DecideBatch`, `VerifyBatch`, `ScoreBatch`) alongside online supervised updates, and everything compiles cleanly under `<IsAotCompatible>true</IsAotCompatible>`.
+All three heads return 8-byte blittable structs (`ClavierDecision`, `ClavierNoul`, `ClavierScore`) to eliminate managed heap allocations on hot paths. `SimdKernels` dispatches 4-way unrolled FMA dot products and reductions across AVX-512/AVX2 (`System.Numerics.Tensors`) and ARM64 NEON (`AdvSimd.Arm64`), a single reader-writer lock handles concurrent batched reads (`DecideBatch`, `VerifyBatch`, `ScoreBatch`) alongside online supervised updates, and everything compiles cleanly under `<IsAotCompatible>true</IsAotCompatible>`.
 
 ![Glacier.Clavier Overview](assets/overview.jpg)
 
@@ -54,12 +54,23 @@ session.SaveCheckpoint(fs);
 - **Calibration Diagnostics (`ClavierCalibration`):** Measure Brier score, label-smoothed categorical cross-entropy, and Expected Calibration Error (ECE) over `Span<float>`.
 - **Pluggable Encoders & Single-Lock Batches:** Plug custom semantic embeddings (`Glacier.Inference` or ONNX) via `ClavierStateEncoder`, or dispatch `DecideBatch`, `VerifyBatch`, and `ScoreBatch` under one reader lock.
 
+## Benchmarks
+
+Measured in `Release` on AMD Ryzen AI 9 HX 370 (Windows 11, `.NET 10.0.16`) and Apple M6 (`macOS 27.3.0`, `.NET 10.0.16` `Arm64`, `AdvSimd.Arm64`):
+
+| Kernel / Primitive | Scope / Hardware | Measured Latency | Throughput |
+| :--- | :--- | ---: | ---: |
+| `Choice` / `Noul` / `Score` | `768d -> 256h` (8 actions, HX 370) | `97.4` / `12.3` / `11.5 us/op` | `10.3k` / `81.5k` / `87.1k ops/s` |
+| `DecideBatch(64)` | Single reader-lock batch (HX 370) | `0.094 ms/batch` | `677,966 decisions/s` |
+| `SimdKernels.Dot` (`simd_dot_4096`) | `dim=4096 x 1024` (Apple M6 NEON) | `0.8705 ms` median | **38.55 GB/s** (`9.636 GFLOPS`) |
+| `SimdKernels.SumOfSquares` (`simd_sum_of_squares_4096`) | `dim=4096 x 1024` (Apple M6 NEON) | `0.8739 ms` median | **19.20 GB/s** (`9.599 GFLOPS`) |
+
 ## Go Deeper
 
 - [Getting Started Tutorial](docs/tutorials/01_getting_started.md) — First policy session, online training, and conformal escalation gate
 - [User Manual](docs/manual.md) — `ClavierSession`, `ClavierStateEncoder`, conformal prediction sets, calibration helpers, and `.clvr` checkpoints
 - [Architecture](docs/architecture.md) — 8-byte blittable structs, reader-writer concurrency, 4-way FMA kernels, and conformal math
-- [Benchmarks](docs/benchmarks.md) — Choice/Noul/Score latencies, `DecideBatch(64)` throughput, and Radeon 890M unified memory metrics
+- [Benchmarks](docs/benchmarks.md) — Choice/Noul/Score latencies, `DecideBatch(64)` throughput, Radeon 890M UMA, and Apple M6 ARM64 NEON metrics
 - [Sample Demo](samples/Glacier.Clavier.Demo/Program.cs) · [Changelog](CHANGELOG.md)
 
 ## Part of the Glacier Ecosystem
