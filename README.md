@@ -51,6 +51,7 @@ session.SaveCheckpoint(fs);
 
 - **Three Calibrated Decision Heads (`Choice`, `Noul`, `Score`):** Jointly encode state and candidate action strings independent of candidate order, verify assertions in `[0, 1]`, and score metrics inside bounded `[min, max]` ranges.
 - **Split Conformal System-1 / System-2 Gating (`DecideConformalSet`):** Calibrate holdout non-conformity quantiles (`CalibrateConformal`) for finite-sample marginal coverage $1 - \alpha$; act immediately on singletons or escalate `EmptyPredictionSet` / `AmbiguousPredictionSet` to a downstream LLM.
+- **Dual-Encoder Contrastive Action Bank (`ContrastiveActionBank`):** Precompute and cache L2-normalized projected action embeddings for SIMD `Route`, zero-alloc `RankTopK`, `VerifyTransition`, online InfoNCE `TrainContrastive`, and `.clcb` binary checkpoint persistence.
 - **Calibration Diagnostics (`ClavierCalibration`):** Measure Brier score, label-smoothed categorical cross-entropy, and Expected Calibration Error (ECE) over `Span<float>`.
 - **Pluggable Encoders & Single-Lock Batches:** Plug custom semantic embeddings (`Glacier.Inference` or ONNX) via `ClavierStateEncoder`, or dispatch `DecideBatch`, `VerifyBatch`, and `ScoreBatch` under one reader lock.
 

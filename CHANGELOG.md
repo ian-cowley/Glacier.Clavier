@@ -2,6 +2,10 @@
 
 All notable changes to `Glacier.Clavier` are documented here.
 
+## Unreleased
+
+- Added dual-encoder `ContrastiveActionBank` (`Glacier.Clavier.Engine`) and blittable structs (`ContrastiveDecision`, `ContrastiveVerification`, `ContrastiveRankedAction`, `ContrastiveDecisionFlags`) for precomputed System-1 cached action routing, zero-alloc `RankTopK`, `VerifyTransition`, online InfoNCE training (`TrainContrastive`), and bounds-validated `.clcb` binary checkpoint persistence.
+
 ## v1.3.0 (2026-12-21)
 
 - Added ARM64 NEON (`AdvSimd`/`AdvSimd.Arm64`) SIMD hot paths in `SimdKernels` (`Dot`, `SumOfSquares`, `Multiply`) using 4-way unrolled `FusedMultiplyAdd` and `AddPairwiseScalar` reduction, with Apple M6 parity tests (`Arm64NeonParityTests.cs`).
